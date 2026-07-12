@@ -16,7 +16,7 @@ class UserUpdate(BaseModel):
     email: str
     target_role: str
 
-class ResumeCreate(BaseModel):
+class ResumeCreate(BaseModel):    
     file_name: str
 
 

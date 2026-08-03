@@ -171,7 +171,9 @@ SKILL_LOOKUP = {
     # =========================
     "stripe": "Stripe", "razorpay": "Razorpay", "paypal": "PayPal", "twilio": "Twilio", "sendgrid": "SendGrid", "mailgun": "Mailgun", "resend": "Resend", "clerk": "Clerk", "firebase auth": "Firebase Authentication", "supabase auth": "Supabase Authentication",
 
-    "dsa": "Data Structures and Algorithms", "data structures": "Data Structures", "algorithms": "Algorithms", "dbms": "Database Management Systems", "oops": "Object-Oriented Programming", "oop": "Object-Oriented Programming", "object oriented programming": "Object-Oriented Programming", "os": "Operating Systems", "operating systems": "Operating Systems", "cn": "Computer Networks", "computer networks": "Computer Networks", "system design": "System Design", "agile": "Agile",
+    "dsa": "Data Structures and Algorithms", "data structures and algorithms": "Data Structures and Algorithms", "data structures": "Data Structures and Algorithms", "data structure": "Data Structures and Algorithms", "algorithms": "Data Structures and Algorithms", "algorithm": "Data Structures and Algorithms", 
+
+    "dbms": "Database Management Systems", "oops": "Object-Oriented Programming", "oop": "Object-Oriented Programming", "object oriented programming": "Object-Oriented Programming", "os": "Operating Systems", "operating systems": "Operating Systems", "cn": "Computer Networks", "computer networks": "Computer Networks", "system design": "System Design", "agile": "Agile",
 
     "lld": "Low-Level Design", "high level design": "High-Level Design", "hld": "High-Level Design", "design patterns": "Design Patterns", "solid": "SOLID Principles", "dry": "DRY Principle", "kiss": "KISS Principle", "yagni": "YAGNI Principle", "clean architecture": "Clean Architecture", "hexagonal architecture": "Hexagonal Architecture", "onion architecture": "Onion Architecture", "domain driven design": "Domain-Driven Design", "ddd": "Domain-Driven Design", "cqrs": "CQRS", "event sourcing": "Event Sourcing",
 
@@ -263,5 +265,5 @@ SECTION_HEADERS = {
         "objective",
         "publications",
         "volunteer experience"
-]
+    ]
 }

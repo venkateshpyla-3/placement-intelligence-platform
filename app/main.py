@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from .database import engine, SessionLocal
@@ -9,6 +9,9 @@ from typing import Optional
 
 from contextlib import asynccontextmanager
 from .ai_models import load_embedding_model
+
+from .ai_services import (build_learning_path_prompt,build_project_ideas_prompt, build_learning_resources_prompt,
+                          build_resume_optimization_prompt,build_skill_revision_prompt, build_interview_preparation_prompt, generate_ai_response)
 
 models.Base.metadata.create_all(bind=engine)
 
@@ -83,4 +86,158 @@ def match_resume(resume_id: int, job_text: Optional[str] = Form(None),
         return {"error": "Please provide either job text or upload a PDF/DOCX file."}
     
     return services.match_resume_with_job(db=db, resume_id=resume_id, job_text=job_text)
+
+
+
+#--AI Services
+
+@app.post("/ai/learning-path")
+def generate_learning_path(request: schemas.LearningPathRequest):
+
+    skill = request.skill.strip()
+
+    if not skill:
+        raise HTTPException(
+            status_code=400,
+            detail="Skill cannot be empty"
+        )
+
+    prompt = build_learning_path_prompt(skill)
+
+    learning_path = generate_ai_response(prompt)
+
+    return {
+        "skill": skill,
+        "learning_path": learning_path
+    }
+
+
+@app.post("/ai/learning-resources")
+def generate_learning_resources(request: schemas.LearningResourcesRequest):
+
+    skill = request.skill.strip()
+
+    if not skill:
+        raise HTTPException(
+            status_code=400,
+            detail="Skill cannot be empty"
+        )
+
+    prompt = build_learning_resources_prompt(skill)
+
+    resources = generate_ai_response(prompt)
+
+    return {
+        "skill": skill,
+        "learning_resources": resources
+    }
+
+
+@app.post("/ai/skill-revision")
+def generate_skill_revision(request: schemas.SkillRevisionRequest):
+
+    skill = request.skill.strip()
+
+    if not skill:
+        raise HTTPException(
+            status_code=400,
+            detail="Skill cannot be empty"
+        )
+
+    prompt = build_skill_revision_prompt(skill)
+
+    revision = generate_ai_response(prompt)
+
+    return {
+        "skill": skill,
+        "revision": revision
+    }
+
+
+@app.post("/ai/interview-preparation")
+def generate_interview_preparation(request: schemas.InterviewPreparationRequest):
+    skill = request.skill.strip()
+    job_description = request.job_description.strip()
+
+    if not skill:
+        raise HTTPException(
+            status_code=400,
+            detail="Skill cannot be empty"
+        )
+
+    if not job_description:
+        raise HTTPException(
+            status_code=400,
+            detail="Job description cannot be empty"
+        )
+
+    prompt = build_interview_preparation_prompt(
+        skill,
+        job_description
+    )
+
+    preparation = generate_ai_response(prompt)
+
+    return {
+        "skill": skill,
+        "interview_preparation": preparation
+    }
+
+
+@app.post("/ai/project-ideas")
+def generate_project_ideas(
+    request: schemas.ProjectIdeasRequest
+):
+    job_description = request.job_description.strip()
+
+    if not job_description:
+        raise HTTPException(
+            status_code=400,
+            detail="Job description cannot be empty"
+        )
+
+    prompt = build_project_ideas_prompt(
+        matched_skills=request.matched_skills,
+        missing_skills=request.missing_skills,
+        extra_skills=request.extra_skills,
+        job_description=job_description
+    )
+
+    project_ideas = generate_ai_response(prompt)
+
+    return {
+        "project_ideas": project_ideas
+    }
+
+
+@app.post("/ai/resume-optimization")
+def generate_resume_optimization(
+    request: schemas.ResumeOptimizationRequest
+):
+    resume_text = request.resume_text.strip()
+    job_description = request.job_description.strip()
+
+    if not resume_text:
+        raise HTTPException(
+            status_code=400,
+            detail="Resume text cannot be empty"
+        )
+
+    if not job_description:
+        raise HTTPException(
+            status_code=400,
+            detail="Job description cannot be empty"
+        )
+
+    prompt = build_resume_optimization_prompt(
+        resume_text=resume_text,
+        job_description=job_description,
+        analysis=request.analysis
+    )
+
+    optimization = generate_ai_response(prompt)
+
+    return {
+        "resume_optimization": optimization
+    }
 

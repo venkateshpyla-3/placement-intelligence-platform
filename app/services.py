@@ -69,8 +69,8 @@ def extract_skills_from_text(text: str):
 
 def semantic_similarity(resume_text: str, job_text: str) -> float:
     """
-    Compute semantic similarity between resume and job description.
-    Returns a similarity score between 0 and 100.
+    Compute semantic similarity between resume content and the job description.
+    Returns the raw cosine similarity scaled to 0-100.
     """
 
     model = get_embedding_model()
@@ -84,12 +84,12 @@ def semantic_similarity(resume_text: str, job_text: str) -> float:
         job_embedding
     )
 
-    semantic_score = round(
+    relevance_score = round(
         similarity.item() * 100,
         2
     )
 
-    return semantic_score
+    return relevance_score
 
 
 def score_projects_against_jd(projects: list[Project], job_text: str):
@@ -139,13 +139,155 @@ def score_projects_against_jd(projects: list[Project], job_text: str):
         best_score = project_scores[0]["score"]
         second_best_score = project_scores[1]["score"]
 
-        aggregate_score = round(0.75 * best_score + 0.25 * second_best_score, 2)
+        aggregate_score = round(0.80 * best_score + 0.20 * second_best_score, 2)
     
 
     return {
         "aggregate_score": aggregate_score,
         "project_scores": project_scores
     }
+
+
+def get_relevance_level(score: float) -> str:
+    """
+    Convert raw semantic similarity into a human-readable relevance level.
+
+    These thresholds are calibrated for project/experience text compared
+    against a complete job description.
+    """
+
+    if score < 20:
+        return "Poor"
+
+    elif score < 35:
+        return "Fair"
+
+    elif score < 50:
+        return "Good"
+
+    elif score < 65:
+        return "Very Good"
+
+    else:
+        return "Excellent"
+
+
+PROJECT_FEEDBACK = {
+    "Poor": "The analyzed projects show low semantic relevance to the target role.",
+    "Fair": "The analyzed projects show some relevance to the target role, but the alignment is limited.",
+    "Good": "Your projects show good technical relevance to the target role.",
+    "Very Good": "Your projects show strong technical relevance to the target role.",
+    "Excellent": "Your projects show excellent technical alignment with the target role."
+}
+
+
+EXPERIENCE_FEEDBACK = {
+    "Poor": "The identified experience shows low semantic relevance to the target role.",
+    "Fair": "The identified experience shows some relevance to the target role, but the alignment is limited.",
+    "Good": "Your identified experience shows good technical relevance to the target role.",
+    "Very Good": "Your identified experience shows strong technical relevance to the target role.",
+    "Excellent": "Your identified experience shows excellent technical alignment with the target role."
+}
+
+
+def generate_feedback(project_relevance: float, experience_relevance: float, matched_skills: set,
+                            missing_skills: set, project_scores: list, has_projects: bool, has_experience: bool):
+    """
+    Convert structured analysis results into human-readable feedback.
+
+    This function does not perform matching or scoring.
+    It only interprets results produced by the analysis engine.
+    """
+
+    strengths = []
+    improvements = []
+
+    # ----------------------------------
+    # Skill Feedback
+    # ----------------------------------
+
+    if matched_skills:
+        strengths.append(
+            f"Detected {len(matched_skills)} skills that align with the job description."
+        )
+
+    if missing_skills:
+        improvements.append(
+            f"{len(missing_skills)} required skills were not detected in the resume."
+        )
+
+
+    # ----------------------------------
+    # Project Feedback
+    # ----------------------------------
+
+    project_level = None
+
+    if has_projects:
+        project_level = get_relevance_level(project_relevance)
+
+        if project_level in {"Good", "Very Good", "Excellent"}:
+            strengths.append(
+                PROJECT_FEEDBACK[project_level]
+            )
+        else:
+            improvements.append(
+                PROJECT_FEEDBACK[project_level]
+            )
+
+    else:
+        improvements.append(
+            "A dedicated projects section could not be identified in the resume."
+        )
+
+
+    # ----------------------------------
+    # Best Project
+    # ----------------------------------
+
+    most_relevant_project = None
+
+    if project_scores:
+        most_relevant_project = project_scores[0]
+
+        strengths.append(
+            f"'{most_relevant_project['title']}' was identified as the project "
+            f"with the strongest semantic alignment to the job description."
+        )
+
+
+    # ----------------------------------
+    # Experience Feedback
+    # ----------------------------------
+
+    experience_level = None
+
+    if has_experience:
+        experience_level = get_relevance_level(experience_relevance)
+
+        if experience_level in {"Good", "Very Good", "Excellent"}:
+            strengths.append(
+                EXPERIENCE_FEEDBACK[experience_level]
+            )
+        else:
+            improvements.append(
+                EXPERIENCE_FEEDBACK[experience_level]
+            )
+
+    else:
+        improvements.append("Relevant professional experience could not be identified from a dedicated experience section.")
+
+    return {
+
+        "project_relevance_level": project_level,
+        "experience_relevance_level": experience_level,
+
+        "strengths": strengths,
+        "areas_for_improvement": improvements,
+
+        "most_relevant_project": most_relevant_project
+    }
+
 
 
 def match_resume_with_job(db: Session, resume_id: int, job_text: str):
@@ -196,33 +338,38 @@ def match_resume_with_job(db: Session, resume_id: int, job_text: str):
     if resume_content["experience_text"]:
         experience_relevance = semantic_similarity( resume_content["experience_text"], job_text)
 
-    semantic_score = 0.0
+    # ----------------------------------
+    # Overall Match Score
+    # ----------------------------------
 
-    if projects and resume_content["experience_text"]:
-        semantic_score = round(0.6 * project_relevance + 0.4 * experience_relevance, 2)
+    overall_match_score = round( 0.75 * skill_score + 0.25 * project_relevance, 2)
 
-    elif projects:
-        semantic_score = project_relevance
+    # Reward relevant experience without penalizing freshers
+    if resume_content["experience_text"]:
+        experience_credit = round(experience_relevance * 0.15, 2)
+        
+        overall_match_score = min( 100, round(overall_match_score + experience_credit, 2))
 
-    elif resume_content["experience_text"]:
-        semantic_score = experience_relevance
 
-    else:
-        semantic_score = semantic_similarity(resume_content["skills_text"], job_text)
-
+    feedback = generate_feedback( project_relevance=project_relevance, experience_relevance=experience_relevance, matched_skills=matched_skills, missing_skills=missing_skills,
+                    project_scores=project_scores, has_projects=bool(projects), has_experience=bool(resume_content["experience_text"]))
 
     return {
+    "analysis": {
+        "overall_match_score": overall_match_score,
+
         "skill_score": skill_score,
-       
+
         "project_relevance": project_relevance,
 
         "project_scores": project_scores,
 
         "experience_relevance": experience_relevance,
 
-        "semantic_score": semantic_score,
-
         "matched_skills": sorted(list(matched_skills)),
         "missing_skills": sorted(list(missing_skills)),
         "extra_skills": sorted(list(extra_skills))
-    }
+    },
+
+    "feedback": feedback
+}

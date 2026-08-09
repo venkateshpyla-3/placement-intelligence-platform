@@ -5,13 +5,16 @@ from .database import engine, SessionLocal
 from . import models , crud, schemas, services
 
 from fastapi import UploadFile, File, Form
-from typing import Optional
+from typing import Optional, Annotated
 
 from contextlib import asynccontextmanager
 from .ai_models import load_embedding_model
 
-from .ai_services import (build_learning_path_prompt,build_project_ideas_prompt, build_learning_resources_prompt,
-                          build_resume_optimization_prompt,build_skill_revision_prompt, build_interview_preparation_prompt, generate_ai_response)
+from .ai_services import *
+
+from fastapi.middleware.cors import CORSMiddleware
+
+import time
 
 models.Base.metadata.create_all(bind=engine)
 
@@ -29,6 +32,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/")
@@ -85,8 +96,75 @@ def match_resume(resume_id: int, job_text: Optional[str] = Form(None),
     elif not job_text:
         return {"error": "Please provide either job text or upload a PDF/DOCX file."}
     
-    return services.match_resume_with_job(db=db, resume_id=resume_id, job_text=job_text)
+    result = services.match_resume_with_job( db=db, resume_id=resume_id, job_text=job_text)
 
+    return {
+        **result,
+        "job_description": job_text
+    }
+
+
+@app.post("/batch-match/")
+def batch_match(job_text: Optional[str] = Form(None), job_file: Optional[UploadFile] = File(None), resume_files: list[UploadFile] = File(...)):
+
+    if job_file:
+
+        job_text = services.extract_text_from_file(job_file)
+
+    elif not job_text:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Please provide a job description or upload a PDF/DOCX file."
+        )
+    
+    if len(resume_files) > 10:
+        raise HTTPException(
+            status_code=400,
+            detail="Maximum 10 resumes are allowed.")
+
+    start_time = time.perf_counter()
+    
+    results = []
+
+    errors = []
+
+    for file in resume_files:
+
+        try:
+            resume_text = services.extract_text_from_file(file)
+            result = services.analyze_resume_text( resume_text, job_text, file.filename, include_feedback=False)
+
+            if "error" in result:
+                errors.append({
+                    "filename": file.filename,
+                    "reason": result["error"]
+                })
+                continue
+
+            results.append(result)
+
+        except Exception as e:
+
+            errors.append({"filename": file.filename, "reason": str(e)})
+
+    results.sort(key=lambda x: x["analysis"]["overall_match_score"], reverse=True)
+
+    for rank, candidate in enumerate(results, start=1):
+        candidate["rank"] = rank
+
+    end_time = time.perf_counter()
+
+    processing_time = round(end_time - start_time, 2)
+
+    return {
+        "total_uploaded": len(resume_files),
+        "processed_resumes": len(results),
+        "failed_resumes": len(errors),
+        "processing_time_seconds": processing_time,
+        "results": results,
+        "errors": errors
+    }
 
 
 #--AI Services
@@ -212,16 +290,27 @@ def generate_project_ideas(
 
 @app.post("/ai/resume-optimization")
 def generate_resume_optimization(
-    request: schemas.ResumeOptimizationRequest
+    request: schemas.ResumeOptimizationRequest,
+    db: Session = Depends(get_db)
 ):
-    resume_text = request.resume_text.strip()
-    job_description = request.job_description.strip()
+    # Get resume from database
+    resume = db.query(models.Resume).filter(
+        models.Resume.id == request.resume_id
+    ).first()
 
-    if not resume_text:
+    if not resume:
+        raise HTTPException(
+            status_code=404,
+            detail="Resume not found"
+        )
+
+    if not resume.resume_text or not resume.resume_text.strip():
         raise HTTPException(
             status_code=400,
-            detail="Resume text cannot be empty"
+            detail="Resume text is empty"
         )
+
+    job_description = request.job_description.strip()
 
     if not job_description:
         raise HTTPException(
@@ -230,7 +319,7 @@ def generate_resume_optimization(
         )
 
     prompt = build_resume_optimization_prompt(
-        resume_text=resume_text,
+        resume_text=resume.resume_text,
         job_description=job_description,
         analysis=request.analysis
     )
@@ -240,4 +329,3 @@ def generate_resume_optimization(
     return {
         "resume_optimization": optimization
     }
-

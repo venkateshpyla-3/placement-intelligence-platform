@@ -1,3 +1,5 @@
+from urllib import response
+
 from sqlalchemy.orm import Session
 from .constants import SKILL_LOOKUP
 from . import models
@@ -31,7 +33,10 @@ def extract_text_from_file(file):
         return clean_text(text)
     
     else:
-        raise ValueError("Unsupported file format")
+        raise ValueError(
+            f"{file.filename}: Only PDF and DOCX resumes are supported."
+        )
+    
     
 
 def skill_present(skill: str, text: str) -> bool:
@@ -289,28 +294,27 @@ def generate_feedback(project_relevance: float, experience_relevance: float, mat
     }
 
 
+def analyze_resume_text(resume_text: str, job_text: str, filename: str = None, include_feedback: bool = True):
 
-def match_resume_with_job(db: Session, resume_id: int, job_text: str):
-    resume = db.query(models.Resume).filter(models.Resume.id == resume_id).first()
-
-    if not resume:
-        return {"error": "Resume not found"}
-
-    if not resume.resume_text or not resume.resume_text.strip():
-        return {"error": "Resume text is empty. Please upload a valid resume file."}
+    if not resume_text or not resume_text.strip():
+        return {
+            "error": "Resume text is empty."
+        }
 
     if not job_text or not job_text.strip():
-        return {"error": "Job description text is empty."}
-    
-    job_text = clean_text(job_text)
+        return {
+            "error": "Job description text is empty."
+        }
 
-    # ----------------------------------
-    # Parse resume once and reuse output
-    # ----------------------------------
-    resume_content = prepare_resume_content(resume.resume_text)
+    job_text = clean_text(job_text)
+   
+       # ----------------------------------
+       # Parse resume once and reuse output
+       # ----------------------------------
+    resume_content = prepare_resume_content(resume_text)
 
     resume_skills = set(extract_skills_from_text(resume_content["rule_based_text"]))
-    
+       
     job_skills = set(extract_skills_from_text(job_text))
 
     matched_skills = resume_skills & job_skills
@@ -346,30 +350,48 @@ def match_resume_with_job(db: Session, resume_id: int, job_text: str):
 
     # Reward relevant experience without penalizing freshers
     if resume_content["experience_text"]:
-        experience_credit = round(experience_relevance * 0.15, 2)
+        experience_credit = round(experience_relevance * 0.10, 2)
         
         overall_match_score = min( 100, round(overall_match_score + experience_credit, 2))
 
+    feedback = None
+    if include_feedback:
+        feedback = generate_feedback( project_relevance=project_relevance, experience_relevance=experience_relevance, matched_skills=matched_skills, missing_skills=missing_skills,
+                        project_scores=project_scores, has_projects=bool(projects), has_experience=bool(resume_content["experience_text"]))
 
-    feedback = generate_feedback( project_relevance=project_relevance, experience_relevance=experience_relevance, matched_skills=matched_skills, missing_skills=missing_skills,
-                    project_scores=project_scores, has_projects=bool(projects), has_experience=bool(resume_content["experience_text"]))
+    response = {
+        "filename": filename,
+        
+        "analysis": {
+            "overall_match_score": overall_match_score,
+    
+            "skill_score": skill_score,
+    
+            "project_relevance": project_relevance,
+    
+            "project_scores": project_scores,
+    
+            "experience_relevance": experience_relevance,
+    
+            "matched_skills": sorted(list(matched_skills)),
+            "missing_skills": sorted(list(missing_skills)),
+            "extra_skills": sorted(list(extra_skills))
+        }
+    }
 
-    return {
-    "analysis": {
-        "overall_match_score": overall_match_score,
+    if include_feedback:
+        response["feedback"] = feedback
 
-        "skill_score": skill_score,
+    return response
+    
 
-        "project_relevance": project_relevance,
 
-        "project_scores": project_scores,
+def match_resume_with_job(db: Session, resume_id: int, job_text: str):
 
-        "experience_relevance": experience_relevance,
+    resume = db.query(models.Resume).filter(models.Resume.id == resume_id).first()
 
-        "matched_skills": sorted(list(matched_skills)),
-        "missing_skills": sorted(list(missing_skills)),
-        "extra_skills": sorted(list(extra_skills))
-    },
+    if not resume:
+        return {"error": "Resume not found"}
 
-    "feedback": feedback
-}
+    return analyze_resume_text(resume.resume_text, job_text, resume.file_name, include_feedback=True)
+    

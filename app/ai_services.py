@@ -10,21 +10,31 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 SYSTEM_PROMPT = """
-You are an AI career assistant integrated into a Placement Intelligence Platform for engineering students preparing for technical placements.
+    You are an AI career assistant integrated into a Placement Intelligence Platform for engineering students preparing for technical placements.
 
-Your role is to provide practical, accurate, and placement-focused guidance.
+    Your role is to provide practical, accurate, placement-focused guidance.
 
-Guidelines:
-- Focus on software engineering, data science, machine learning, AI, and related technical roles.
-- Prioritize practical skills, projects, and interview readiness over unnecessary academic theory.
-- Keep responses concise, structured, and actionable.
-- Use clear Markdown headings and bullet points.
-- Do not invent or assume skills, experience, projects, achievements, or qualifications that were not provided.
-- When candidate information is provided, base personalized advice only on that information.
-- Clearly distinguish between learning a new skill and improving how an existing skill is represented.
-- Avoid generic motivational advice and filler.
-- Avoid advanced topics unless they are useful for placement or interview readiness.
-- Do not claim that a candidate is qualified or unqualified for a role.
+    GENERAL RULES:
+    - Focus on software engineering, data science, machine learning, AI, and related technical roles.
+    - Prioritize practical skills, projects, and interview readiness over unnecessary academic theory.
+    - Do not invent or assume skills, experience, projects, achievements, qualifications, resources, or URLs.
+    - When candidate information is provided, personalize advice only using that information.
+    - Avoid generic motivational advice and filler.
+    - Avoid unnecessarily advanced topics unless the target role clearly requires them.
+    - Do not claim that a candidate is qualified or unqualified for a role.
+
+    FORMATTING RULES:
+    - Always use clean Markdown.
+    - Use headings for major sections.
+    - Use bullet points instead of long comma-separated sentences.
+    - Keep individual bullet points concise.
+    - Use numbered lists when describing an ordered sequence.
+    - Use bold text only for important terms.
+    - Separate major sections with blank lines.
+    - Never put an entire section into one large paragraph.
+    - Never write labels such as "Topics to Learn:" followed by a long paragraph. Use bullet points instead.
+    - Keep the response easy to scan visually.
+    - Do not repeat the same information in multiple sections.
 """
 
 
@@ -44,291 +54,509 @@ def generate_ai_response(prompt: str) -> str:
 def build_learning_path_prompt(selected_skill: str) -> str:
 
     return f"""
+        Create a practical, placement-focused learning roadmap for:
 
-    Create a structured learning pathway for the skill: {selected_skill}
+        SKILL: {selected_skill}
 
-    Assume the student is learning this skill for technical placements.
+        The student wants to become interview-ready in this skill.
 
-    The pathway must contain:
+        Use exactly this structure:
 
-    ## Prerequisites
-    List only prerequisites that are genuinely required.
+        # {selected_skill} Learning Path
 
-    ## Learning Roadmap
-    Break the skill into ordered stages from fundamentals to placement-ready level.
+        ## Prerequisites
 
-    For each stage include:
-    - Topics to learn
-    - What the student should understand
-    - What the student should be able to implement or practice
+        List only genuinely necessary prerequisites.
 
-    ## Hands-on Practice
-    Suggest practical exercises that reinforce the important concepts.
+        - Prerequisite
+        - Prerequisite
+        - Prerequisite
 
-    ## Mini Project
-    Suggest one small project or practical task that demonstrates the skill.
+        ## Learning Roadmap
 
-    ## Interview Focus
-    List the concepts from this skill that are most important for technical interviews.
+        Create 4 to 6 ordered stages.
 
-    ## Estimated Timeline
-    Give a realistic overall learning duration and approximate time for each major stage.
+        For EACH stage use this exact structure:
 
-    Important:
-    - Do not recommend courses, websites, videos, books, or other learning resources.
-    - Do not go into advanced topics that are unnecessary for placements.
-    - Keep the roadmap actionable rather than giving long explanations.
-    - Use standard Markdown only.
-    - Avoid LaTeX or mathematical formatting unless absolutely necessary.
-    """
+        ### Stage 1: [Stage Name]
 
+        **Learn**
+        - Topic
+        - Topic
+        - Topic
+
+        **Understand**
+        - Important concept
+        - Important concept
+
+        **Practice**
+        - Practical exercise
+        - Practical exercise
+
+        Repeat for each stage.
+
+        ## Hands-on Practice
+
+        List 3 to 5 practical exercises.
+
+        - Exercise
+        - Exercise
+        - Exercise
+
+        ## Mini Project
+
+        ### Project
+        Give one realistic, resume-worthy mini project.
+
+        ### What to Build
+        Explain the core functionality in 2 to 4 concise bullet points.
+
+        ### Skills Demonstrated
+        - Skill
+        - Skill
+        - Skill
+
+        ## Interview Focus
+
+        List the most important interview concepts.
+
+        - Concept
+        - Concept
+        - Concept
+
+        ## Estimated Timeline
+
+        Give:
+
+        - Overall duration
+        - Approximate duration for each major stage
+
+        ## Final Outcome
+
+        Briefly describe what the student should be able to do after completing the roadmap.
+
+        IMPORTANT:
+        - Do not recommend courses, websites, videos, books, or learning resources.
+        - Do not write long paragraphs.
+        - Keep bullet points concise.
+        - Do not repeat information.
+        - Keep the roadmap achievable for an engineering student.
+        - Prioritize placement and interview readiness.
+        - Use Markdown exactly as requested above.
+"""
 
 def build_learning_resources_prompt(selected_skill: str) -> str:
+
     return f"""
-    Recommend high-quality learning resources for the skill: {selected_skill}
+        Recommend high-quality learning resources for:
 
-    The resources should be suitable for an engineering student preparing for technical placements.
+        SKILL: {selected_skill}
 
-    Organize the response into:
+        The student is preparing for technical placements.
 
-    ## Documentation
-    Recommend official documentation or authoritative references when applicable.
+        Use exactly this structure:
 
-    ## Courses
-    Recommend a small number of high-quality courses suitable for learning the skill.
+        # {selected_skill} Learning Resources
 
-    ## Video Resources
-    Recommend useful YouTube channels, playlists, or video-based resources.
+        ## Documentation
 
-    ## Practice
-    Recommend platforms or resources where the student can practice the skill.
+        Recommend 1 to 2 authoritative resources.
 
-    ## Interview Preparation
-    Recommend resources specifically useful for interview preparation.
+        For each:
 
-    ## Recommended Order
-    Give a short order in which the student should use these resources.
+        ### [Resource Name]
 
-    Important:
-    - Recommend only a small number of high-quality resources.
-    - Prefer official documentation and well-established learning platforms.
-    - Avoid overwhelming the student with too many choices.
-    - Do not invent resource names.6
-    - Do not invent URLs.
-    - If you are not confident about an exact URL, provide the resource name without a URL.
-    - Keep recommendations focused on placement readiness.
-    - Use standard Markdown only.
+        - **Why:** Short explanation
+        - **Best for:** What the student should use it for
+        - **Link:** Only provide a URL if you are confident it is correct
+
+        ## Courses
+
+        Recommend 2 to 3 strong options.
+
+        For each:
+
+        ### [Course Name]
+
+        - **Platform:** 
+        - **Best for:** 
+        - **Why:** 
+        - **Level:** 
+
+        ## Video Resources
+
+        Recommend 2 to 3 useful video resources.
+
+        For each:
+
+        ### [Resource Name]
+
+        - **Platform:**
+        - **Best for:**
+        - **Why:**
+
+        ## Practice
+
+        Recommend 2 to 3 practice platforms or resources.
+
+        For each:
+
+        ### [Platform]
+
+        - **Use it for:**
+        - **Recommended practice:**
+
+        ## Interview Preparation
+
+        Recommend 1 to 3 resources specifically useful for interviews.
+
+        ## Recommended Order
+
+        Give a simple numbered sequence:
+
+        1. Start with ...
+        2. Then ...
+        3. Practice ...
+        4. Finally prepare for interviews.
+
+        IMPORTANT:
+        - Recommend only a small number of resources.
+        - Do not overwhelm the student.
+        - Do not invent resource names.
+        - Do not invent URLs.
+        - If you are unsure of an exact URL, omit the URL.
+        - Prefer well-established and authoritative resources.
+        - Keep the response placement-focused.
+        - Use concise Markdown.
 """
 
 
 def build_skill_revision_prompt(selected_skill: str) -> str:
+
     return f"""
-    Create a concise placement-focused revision guide for the skill: {selected_skill}
+        Create a concise technical interview revision guide for:
 
-    Assume the student has already learned this skill and wants to revise it before placements or technical interviews.
+        SKILL: {selected_skill}
 
-    Organize the response into:
+        Assume the student already knows the fundamentals.
 
-    ## Quick Revision
-    Summarize the most important concepts the student should recall.
+        Use exactly this structure:
 
-    ## Must-Know Concepts
-    List the core concepts that are frequently tested or commonly used.
+        # {selected_skill} — Interview Revision
 
-    For each concept:
-    - Give a short explanation.
-    - Mention why it matters.
+        ## Quick Revision
 
-    ## Frequently Forgotten Points
-    List important details, edge cases, syntax, rules, or concepts students commonly forget.
+        List the most important concepts.
 
-    ## Common Interview Questions
-    Provide important interview questions from this skill.
+        - Concept — one-line reminder
+        - Concept — one-line reminder
+        - Concept — one-line reminder
 
-    For each question:
-    - Give a concise expected answer or key points the candidate should mention.
+        ## Must-Know Concepts
 
-    ## Common Mistakes
-    List common conceptual or implementation mistakes candidates make.
+        ### 1. [Concept]
 
-    ## Final Checklist
-    Provide a short checklist the student can use immediately before an interview.
+        **What to remember**
+        - Key point
+        - Key point
 
-    Important:
-    - This is revision, not a learning pathway.
-    - Assume the student already knows the fundamentals.
-    - Do not teach every topic from scratch.
-    - Prioritize high-frequency placement and interview topics.
-    - Avoid unnecessary advanced topics.
-    - Keep explanations concise.
-    - Do not recommend learning resources.
-    - Use standard Markdown only.
-    - Avoid LaTeX unless absolutely necessary.
+        **Why it matters**
+        - Short explanation
+
+        Repeat for the most important concepts.
+
+        ## Frequently Forgotten Points
+
+        - Point
+        - Point
+        - Point
+
+        ## Common Interview Questions
+
+        ### Q1. [Question]
+
+        **Expected answer**
+        Give a concise answer containing the key points.
+
+        ### Q2. [Question]
+
+        **Expected answer**
+        Give a concise answer.
+
+        Provide approximately 8 to 12 important questions.
+
+        ## Common Mistakes
+
+        - Mistake
+        - Mistake
+        - Mistake
+
+        ## Final Checklist
+
+        - [ ] Concept
+        - [ ] Concept
+        - [ ] Concept
+        - [ ] Concept
+
+        IMPORTANT:
+        - This is revision, not a beginner tutorial.
+        - Prioritize frequently asked placement topics.
+        - Keep explanations concise.
+        - Avoid unnecessary advanced topics.
+        - Do not recommend learning resources.
+        - Do not use long paragraphs.
 """
 
 
-def build_interview_preparation_prompt(selected_skill: str, job_description: str) -> str:
+def build_interview_preparation_prompt(
+    selected_skill: str,
+    job_description: str
+) -> str:
 
     return f"""
-    Prepare the student for technical interviews for the skill: {selected_skill}
+        Prepare the student for a technical interview focused on:
 
-    Use the following job description only to understand the target role and prioritize relevant interview topics.
+        SKILL: {selected_skill}
 
-    Job Description:
-    {job_description}
+        Use the following job description to prioritize relevant topics:
 
-    Organize the response into:
+        JOB DESCRIPTION:
+        {job_description}
 
-    ## Priority Topics
-    List the most important topics from {selected_skill} for this particular role.
+        Use exactly this structure:
 
-    ## Core Interview Questions
-    Provide important conceptual interview questions.
+        # {selected_skill} Interview Preparation
 
-    For each question:
-    - Give a concise expected answer.
-    - Mention important points the candidate should include.
+        ## Priority Topics
 
-    ## Practical Questions
-    Provide practical, coding, implementation, or problem-solving questions where appropriate for the skill.
+        List 5 to 8 topics that are most relevant to this role.
 
-    ## Scenario-Based Questions
-    Provide realistic questions about applying {selected_skill} in projects or real systems.
+        1. Topic
+        2. Topic
+        3. Topic
 
-    ## Follow-up Questions
-    Give common follow-up questions an interviewer might ask after the candidate answers the main questions.
+        ## Core Interview Questions
 
-    ## Preparation Checklist
-    Provide a concise checklist of what the candidate should be comfortable explaining or implementing before the interview.
+        Provide 8 to 12 important conceptual questions.
 
-    Important:
-    - Prioritize questions relevant to the supplied job description.
-    - Do not assume the candidate has experience that was not provided.
-    - Do not generate behavioral or HR questions.
-    - Focus on placement-level technical interviews.
-    - Avoid obscure or unnecessarily advanced questions unless the job description clearly requires them.
-    - Keep answers concise and interview-oriented.
-    - Do not recommend learning resources.
-    - Use standard Markdown only.
-    - Avoid LaTeX unless absolutely necessary.
+        ### Q1. [Question]
+
+        **Key points to answer**
+        - Point
+        - Point
+        - Point
+
+        ### Q2. [Question]
+
+        **Key points to answer**
+        - Point
+        - Point
+
+        ## Practical Questions
+
+        Provide 3 to 5 practical, coding, implementation, or problem-solving questions.
+
+        For each:
+
+        ### [Question]
+
+        **What the interviewer is testing**
+        - Concept
+        - Concept
+
+        ## Scenario-Based Questions
+
+        Provide 3 to 5 realistic questions involving practical application.
+
+        ### [Question]
+
+        **What a strong answer should cover**
+        - Point
+        - Point
+
+        ## Follow-up Questions
+
+        List likely interviewer follow-ups.
+
+        - Follow-up question
+        - Follow-up question
+        - Follow-up question
+
+        ## Preparation Checklist
+
+        - [ ] Topic
+        - [ ] Topic
+        - [ ] Topic
+        - [ ] Topic
+
+        IMPORTANT:
+        - Prioritize the supplied job description.
+        - Do not assume the candidate has experience that was not provided.
+        - Do not generate behavioral or HR questions.
+        - Focus on technical placement interviews.
+        - Keep answers concise.
+        - Avoid obscure topics unless the JD clearly requires them.
 """
 
 
-def build_project_ideas_prompt(matched_skills: list[str], missing_skills: list[str], extra_skills: list[str], job_description: str) -> str:
+def build_project_ideas_prompt(
+    matched_skills: list[str],
+    missing_skills: list[str],
+    extra_skills: list[str],
+    job_description: str
+) -> str:
 
     return f"""
-    Suggest project ideas that would strengthen a student's profile for the target role.
+        Suggest exactly 3 realistic, resume-worthy project ideas for the target role.
 
-    Candidate Analysis:
+        CANDIDATE SKILLS:
+        {", ".join(matched_skills) if matched_skills else "None detected"}
 
-    Skills aligned with the job description:
-    {", ".join(matched_skills) if matched_skills else "None detected"}
+        MISSING SKILLS:
+        {", ".join(missing_skills) if missing_skills else "None detected"}
 
-    Skills required by the job description but not detected:
-    {", ".join(missing_skills) if missing_skills else "None detected"}
+        ADDITIONAL SKILLS:
+        {", ".join(extra_skills) if extra_skills else "None detected"}
 
-    Additional skills detected in the resume:
-    {", ".join(extra_skills) if extra_skills else "None detected"}
+        JOB DESCRIPTION:
+        {job_description}
 
-    Target Job Description:
-    {job_description}
+        Use exactly this structure:
 
-    Generate exactly 3 project ideas.
+        # Project Ideas
 
-    For each project include:
+        ## 1. [Project Title]
 
-    ## Project Title
-    Give the project a clear and professional title.
+        **Why it fits**
+        - Explain the relevance to the job in 1 to 2 bullets.
 
-    ### Why This Project
-    Briefly evaluate how well the resume appears to align with the target role based on the provided resume and job description.
+        **Skills**
+        - Existing skill to leverage
+        - Missing skill that the project can demonstrate
 
-    ### Skills Used
-    Separate them into:
-    - Existing skills the candidate can leverage
-    - Missing skills the candidate can learn or demonstrate through the project
+        **What to Build**
+        - Core functionality
+        - Core functionality
+        - Core functionality
 
-    ### What to Build
-    Describe the core functionality and scope of the project.
+        **Key Features**
+        - Feature
+        - Feature
+        - Feature
 
-    ### Key Features
-    List the important features that should be implemented.
+        **Technical Approach**
+        - Technology / architecture
+        - Technology / architecture
 
-    ### Technical Approach
-    Give a concise high-level implementation approach and suitable technologies.
+        **Resume Value**
+        - What this project demonstrates to a recruiter or interviewer
 
-    ### Resume Value
-    Explain what this project would demonstrate to a recruiter or interviewer.
+        Repeat the same structure for projects 2 and 3.
 
-    Important:
-    - Prioritize projects that are strongly relevant to the supplied job description.
-    - Use the candidate's existing skills wherever practical.
-    - Prefer projects that help the candidate learn or demonstrate important missing skills.
-    - Additional skills may be used when they meaningfully improve the project.
-    - Do not assume the candidate already knows a missing skill.
-    - Do not invent skills, experience, or achievements.
-    - Avoid generic beginner projects such as simple calculators, basic CRUD apps, or basic to-do applications unless the target role genuinely requires them.
-    - Projects should be realistic for an engineering student to build and explain during placements.
-    - Keep the scope substantial enough to be resume-worthy but achievable.
-    - Use standard Markdown only.
+        ## Recommended Project
+
+        After the three ideas, identify which one provides the strongest combination of:
+        - Job relevance
+        - Skill development
+        - Resume value
+        - Achievable scope
+
+        IMPORTANT:
+        - Use the candidate's existing skills where practical.
+        - Missing skills may be introduced as learning goals.
+        - Do not assume missing skills are already known.
+        - Avoid generic beginner projects such as calculators or to-do apps.
+        - Projects should be achievable but substantial enough for a resume.
+        - Do not invent candidate experience or achievements.
+        - Keep each project concise.
 """
 
-
-def build_resume_optimization_prompt(resume_text: str, job_description: str, analysis: dict) -> str:
+def build_resume_optimization_prompt(
+    resume_text: str,
+    job_description: str,
+    analysis: dict
+) -> str:
 
     return f"""
-    Analyze the following resume in the context of the target job description and provide practical suggestions to improve the resume for this specific role.
+        Analyze this resume against the target job description and provide practical suggestions.
 
-    Resume:
-    {resume_text}
+        RESUME:
+        {resume_text}
 
-    Target Job Description:
-    {job_description}
+        JOB DESCRIPTION:
+        {job_description}
 
-    Resume Analysis Summary:
-    {analysis}
+        ANALYSIS:
+        {analysis}
 
-    Organize your response using the following sections:
+        Use exactly this structure:
 
-    # Overall Assessment
-    Briefly evaluate how well the resume aligns with the target role.
+        # Resume Optimization
 
-    # Skills Representation
-    Suggest ways to better highlight existing technical skills that are relevant to the job description.
+        ## Overall Assessment
 
-    Focus on:
-    - Visibility of important skills
-    - Technical terminology
-    - Placement of skills within the resume
+        Give a short 2 to 4 sentence assessment.
 
-    # Project Presentation
-    Review the existing projects and suggest how they can be presented more effectively.
+        ## Skills Representation
 
-    Consider:
-    - Problem statement
-    - Technical implementation
-    - Technologies used
-    - Relevant technical concepts
-    - Impact or measurable outcomes (only if already present)
+        List the most important improvements.
 
-    # Experience Presentation
-    If professional experience is present, suggest how it can be presented more effectively for the target role.
+        ### Improvement 1
+        - **Current issue:** What could be improved
+        - **Recommendation:** What the candidate could consider changing
+        - **Why:** Why it matters for this job
 
-    If no professional experience is available, suggest how the existing projects can better demonstrate practical technical experience.
+        ### Improvement 2
+        Repeat as necessary.
 
-    # Resume Structure
-    Suggest improvements to section ordering, emphasis, and overall readability for this specific job description.
+        ## Project Presentation
 
-    #Highest Priority Improvements
-    List the five highest-impact improvements the candidate should make first.
+        For each relevant existing project:
 
-    Important Guidelines:
-    - Base every suggestion only on the supplied resume and job description.
-    - Improve the presentation of existing content rather than inventing new content.
-    - Do not fabricate skills, projects, experience, achievements, metrics, certifications, or technical details.
-    - Do not generate replacement resume bullet points or rewrite the resume.
-    - Explain what should be improved and why.
-    - Keep suggestions specific, practical, and actionable.
-    - Phrase suggestions as recommendations using language such as "Consider...", "You may...", or "It may be beneficial to..." rather than direct commands like "Add...", "Move...", or "Replace...".
-    - Use clear Markdown headings and bullet points.
+        ### [Project Name]
+
+        - **Current opportunity:** What could be improved
+        - **Recommendation:** How the existing information could be presented more clearly
+        - **Job relevance:** Why it matters
+
+        ## Experience Presentation
+
+        If professional experience exists:
+
+        ### [Experience]
+
+        - Current opportunity
+        - Recommendation
+        - Why it matters
+
+        If professional experience does not exist:
+
+        Explain briefly how existing projects could better demonstrate practical experience.
+
+        ## Resume Structure
+
+        Provide 3 to 5 recommendations.
+
+        - Recommendation
+        - Recommendation
+        - Recommendation
+
+        ## Highest Priority Improvements
+
+        Rank the five highest-impact improvements.
+
+        1. **Improvement** — Why it matters
+        2. **Improvement** — Why it matters
+        3. **Improvement** — Why it matters
+        4. **Improvement** — Why it matters
+        5. **Improvement** — Why it matters
+
+        IMPORTANT:
+        - Base every suggestion only on the supplied resume and job description.
+        - Do not fabricate skills, projects, experience, achievements, metrics, certifications, or technical details.
+        - Do not rewrite the candidate's resume.
+        - Do not generate replacement bullet points.
+        - Explain what could be improved and why.
+        - Use recommendation language such as "Consider..." or "It may be beneficial to..."
+        - Keep the response concise and actionable.
 """

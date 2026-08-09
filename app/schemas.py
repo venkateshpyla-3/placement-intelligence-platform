@@ -11,11 +11,6 @@ class UserCreate(UserBase):
 class UserUpdate(UserBase):
     pass
 
-class UserUpdate(BaseModel):
-    name: str
-    email: str
-    target_role: str
-
 class ResumeCreate(BaseModel):    
     file_name: str
 
@@ -42,6 +37,6 @@ class ProjectIdeasRequest(BaseModel):
     job_description: str
 
 class ResumeOptimizationRequest(BaseModel):
-    resume_text: str
+    resume_id: int
     job_description: str
     analysis: dict

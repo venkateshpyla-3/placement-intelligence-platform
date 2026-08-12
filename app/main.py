@@ -8,7 +8,6 @@ from fastapi import UploadFile, File, Form
 from typing import Optional, Annotated
 
 from contextlib import asynccontextmanager
-from .ai_models import load_embedding_model
 
 from .ai_services import *
 
@@ -24,9 +23,7 @@ models.Base.metadata.create_all(bind=engine)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    print("Starting Placement Intelligence Platform...")
-
-    load_embedding_model()
+    print("Starting RoleSight - AI-Powered Career & Hiring Intelligence...")
 
     print("Application is ready.")
 
@@ -48,7 +45,7 @@ app.add_middleware(
 
 @app.get("/")
 def home():
-    return {"message": "Welcome to the Placement Intelligence Project!"}
+    return {"message": "Welcome to the RoleSight - AI-Powered Career & Hiring Intelligence"}
 
 def get_db():
     db = SessionLocal()

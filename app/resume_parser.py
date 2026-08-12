@@ -115,6 +115,10 @@ def looks_like_heading(line: str, current_section: str) -> bool:
     if stripped.isupper():
         return True
 
+    # Lines ending with sentence punctuation are content.
+    if stripped.endswith((".", "!", "?")):
+        return False
+
     original_words = stripped.split()
     is_title_case = all(word[:1].isupper() for word in original_words if word)
 
@@ -322,12 +326,11 @@ class Project:
     def embedding_text(self) -> str:
         """
         Text used for semantic matching.
-        Give slightly more importance to the title.
         """
-        return f"{self.title}. {self.title}. {self.description}".strip()
+        return f"{self.title}. {self.description}".strip()
     
 
-def build_projects(lines: list[str],start_indices: list[int],) -> list[Project]:
+def build_projects(lines: list[str], start_indices: list[int],) -> list[Project]:
 
     projects = []
 
@@ -353,14 +356,38 @@ def build_projects(lines: list[str],start_indices: list[int],) -> list[Project]:
             duration = block[1].strip()
             body_start = 2
 
+        # --------------------------------------------------
+        # Group wrapped PDF lines into complete bullets
+        # --------------------------------------------------
+
         body = []
+        current_bullet = ""
 
         for line in block[body_start:]:
 
-            cleaned = strip_marker(line)
+            cleaned = line.strip()
 
-            if cleaned:
-                body.append(cleaned)
+            if not cleaned:
+                continue
+
+            # New bullet
+            if cleaned.startswith(("–", "-", "•", "∗", "*")):
+
+                if current_bullet:
+                    body.append(current_bullet.strip())
+
+                current_bullet = strip_marker(cleaned)
+
+            else:
+                # Continuation of previous bullet
+                if current_bullet:
+                    current_bullet += " " + cleaned
+                else:
+                    current_bullet = cleaned
+
+        # Save final bullet
+        if current_bullet:
+            body.append(current_bullet.strip())
 
         description = "\n".join(body)
 
@@ -374,7 +401,6 @@ def build_projects(lines: list[str],start_indices: list[int],) -> list[Project]:
         )
 
     return projects
-
 
 def split_projects(project_text: str) -> list[Project]:
 

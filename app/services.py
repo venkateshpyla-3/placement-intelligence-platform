@@ -97,20 +97,140 @@ def semantic_similarity(resume_text: str, job_text: str) -> float:
     return relevance_score
 
 
+def semantic_evidence_score(text: str, job_text: str) -> float:
+    """
+    Compute semantic relevance using project evidence units.
+
+    Each project title/bullet is treated as one evidence unit.
+    The Job Description is embedded once.
+    The top 3 similarity scores are averaged.
+
+    If fewer than 3 evidence units exist, all available
+    evidence units are used.
+    """
+
+    if not text or not text.strip():
+        return 0.0
+
+    if not job_text or not job_text.strip():
+        return 0.0
+
+    model = get_embedding_model()
+
+    # --------------------------------------------------
+    # Split into evidence units
+    #
+    # Project.embedding_text() produces:
+    #
+    # title
+    # bullet 1
+    # bullet 2
+    # bullet 3
+    #
+    # So newline is our evidence boundary.
+    # --------------------------------------------------
+
+    evidence_units = [
+        unit.strip()
+        for unit in text.split("\n")
+        if unit.strip()
+    ]
+
+    if not evidence_units:
+        return 0.0
+
+    # --------------------------------------------------
+    # Encode all evidence units in ONE batch
+    # --------------------------------------------------
+
+    evidence_embeddings = model.encode(
+        evidence_units,
+        convert_to_tensor=True
+    )
+
+    # --------------------------------------------------
+    # Encode JD only ONCE
+    # --------------------------------------------------
+
+    job_embedding = model.encode(
+        job_text,
+        convert_to_tensor=True
+    )
+
+    # --------------------------------------------------
+    # Calculate similarity for every evidence unit
+    # --------------------------------------------------
+
+    similarities = util.cos_sim(
+        evidence_embeddings,
+        job_embedding
+    ).squeeze(1)
+
+    scores = similarities.tolist()
+
+    # --------------------------------------------------
+    # TOP 3
+    # --------------------------------------------------
+
+    scores.sort(reverse=True)
+
+    top_k = min(3, len(scores))
+
+    top_scores = scores[:top_k]
+
+    relevance_score = round(
+        (sum(top_scores) / top_k) * 100,
+        2
+    )
+
+    return relevance_score
+
+
+def calibrate_semantic_relevance(raw_score: float) -> float:
+    """
+    Convert raw semantic similarity into calibrated project relevance.
+    Uses fixed anchor points with linear interpolation.
+    """
+
+    anchors = [
+        (10, 10),
+        (20, 25),
+        (30, 40),
+        (40, 55),
+        (50, 70),
+        (60, 85),
+    ]
+
+    # Below the first anchor
+    if raw_score <= 10:
+        return round(max(0.0, raw_score), 2)
+
+    # Above the last anchor
+    if raw_score >= 60:
+        return 100.0
+
+    # Linear interpolation between anchor points
+    for i in range(len(anchors) - 1):
+        x1, y1 = anchors[i]
+        x2, y2 = anchors[i + 1]
+
+        if x1 <= raw_score <= x2:
+            calibrated_score = y1 + (
+                (raw_score - x1) / (x2 - x1)
+            ) * (y2 - y1)
+
+            return round(calibrated_score, 2)
+
+    return 0.0
+
+
 def score_projects_against_jd(projects: list[Project], job_text: str):
     """
-    Compare each project independently with the Job Description.
-    Returns:
-    {
-        "aggregate_score": float,
-        "project_scores": [
-            {
-                "title": "...",
-                "score": 91.23
-            },
-            ...
-        ]
-    }
+    Compare each project independently with the Job Description
+    using sentence/evidence-level semantic matching.
+
+    Each project receives a score based on the average of its
+    top 3 evidence-unit similarities.
     """
 
     if not projects:
@@ -123,34 +243,55 @@ def score_projects_against_jd(projects: list[Project], job_text: str):
 
     for project in projects:
 
-        score = semantic_similarity(
-            project.embedding_text(),
-            job_text
-        )
+        raw_score = semantic_evidence_score(project.embedding_text(), job_text)
 
-        project_scores.append({
-            "title": project.title,
-            "score": score
-        })
+        calibrated_score = calibrate_semantic_relevance(raw_score)
+
+        project_scores.append({"title": project.title, "raw_score": raw_score, "score": calibrated_score})
+
 
     # Highest score first
     project_scores.sort(key=lambda x: x["score"], reverse=True)
 
 
-    if len(project_scores) == 1:
-        aggregate_score = project_scores[0]["score"]
+   # --------------------------------------------------
+    # Project aggregate
+    # --------------------------------------------------
+    # Best project is the base score.
+    # Additional projects can provide a bonus if their
+    # calibrated relevance is above the threshold.
+    #
+    # Threshold = 60
+    # Maximum bonus per additional project = 5
+    # Maximum additional projects considered = 2
+    # --------------------------------------------------
 
-    else:
-        best_score = project_scores[0]["score"]
-        second_best_score = project_scores[1]["score"]
+    aggregate_score = project_scores[0]["score"]
 
-        aggregate_score = round(0.80 * best_score + 0.20 * second_best_score, 2)
-    
+    threshold = 60
+    bonus_cap_score = 85
+    max_bonus_per_project = 5
+
+    for project in project_scores[1:3]:
+        score = project["score"]
+
+        if score > threshold:
+            bonus = (
+                (score - threshold)
+                / (bonus_cap_score - threshold)
+            ) * max_bonus_per_project
+
+            bonus = min(bonus, max_bonus_per_project)
+
+            aggregate_score += bonus
+
+    aggregate_score = round(min(100, aggregate_score), 2)
 
     return {
         "aggregate_score": aggregate_score,
         "project_scores": project_scores
     }
+
 
 
 def get_relevance_level(score: float) -> str:
@@ -340,13 +481,15 @@ def analyze_resume_text(resume_text: str, job_text: str, filename: str = None, i
     experience_relevance = 0.0
 
     if resume_content["experience_text"]:
-        experience_relevance = semantic_similarity( resume_content["experience_text"], job_text)
+        raw_experience_score = semantic_similarity(resume_content["experience_text"], job_text)
+
+        experience_relevance = calibrate_semantic_relevance(raw_experience_score)
 
     # ----------------------------------
     # Overall Match Score
     # ----------------------------------
 
-    overall_match_score = round( 0.75 * skill_score + 0.25 * project_relevance, 2)
+    overall_match_score = round( 0.65 * skill_score + 0.35 * project_relevance, 2)
 
     # Reward relevant experience without penalizing freshers
     if resume_content["experience_text"]:

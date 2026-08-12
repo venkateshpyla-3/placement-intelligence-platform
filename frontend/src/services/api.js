@@ -122,4 +122,16 @@ export const batchMatch = async (jobText = null, jobFile = null, resumeFiles = [
   return response.data;
 };
 
+export const exportScreeningResults = async (results) => {
+  const response = await api.post(
+    "/batch-match/export/",
+    results,
+    {
+      responseType: "blob",
+    }
+  );
+
+  return response.data;
+};
+
 export default api;

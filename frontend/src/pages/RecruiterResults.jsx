@@ -1,20 +1,71 @@
 import { useState } from "react";
 import NavigationButtons from "../components/NavigationButtons";
+import { exportScreeningResults } from "../services/api";
 
 function RecruiterResults({ results, onBack, onHome }) {
   const [expanded, setExpanded] = useState(null);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExport = async () => {
+    try {
+      setExporting(true);
+
+      const blob = await exportScreeningResults(results);
+
+      const url = window.URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "RoleSight_Screening_Results.xlsx";
+
+      document.body.appendChild(link);
+
+      link.click();
+
+      link.remove();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Excel export failed:", error);
+      alert("Failed to export screening results.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white p-10">
-      <div className="max-w-6xl mx-auto">
+    <div className="min-h-screen bg-[#080d1c] text-white">
+      <div className="max-w-6xl mx-auto px-6 py-10">
+
         <NavigationButtons
           onBack={onBack}
           onHome={onHome}
         />
 
-        <h1 className="text-4xl font-bold">
-          Candidate Screening Results
-        </h1>
+        {/* Header */}
+
+        <div className="mt-2">
+
+          <h1 className="text-4xl font-bold">
+            Candidate Screening Results
+          </h1>
+
+          <div className="flex justify-end mt-5">
+
+            <button
+              onClick={handleExport}
+              disabled={exporting}
+              className="bg-blue-600 hover:bg-blue-500 px-5 py-2.5 rounded-lg font-medium cursor-pointer disabled:opacity-50"
+            >
+              {exporting
+                ? "Exporting..."
+                : "📊 Export to Excel"}
+            </button>
+
+          </div>
+
+        </div>
 
         {/* Summary */}
 
@@ -57,7 +108,9 @@ function RecruiterResults({ results, onBack, onHome }) {
               <div
                 key={candidate.rank}
                 onClick={() =>
-                  setExpanded(isOpen ? null : candidate.rank)
+                  setExpanded(
+                    isOpen ? null : candidate.rank
+                  )
                 }
                 className="bg-slate-900 border border-slate-800 rounded-xl p-6 cursor-pointer hover:border-blue-500 transition"
               >
@@ -69,6 +122,7 @@ function RecruiterResults({ results, onBack, onHome }) {
                   <div>
 
                     <h2 className="text-xl font-semibold flex items-center gap-2">
+
                       {candidate.rank === 1 && "🥇"}
                       {candidate.rank === 2 && "🥈"}
                       {candidate.rank === 3 && "🥉"}
@@ -76,10 +130,12 @@ function RecruiterResults({ results, onBack, onHome }) {
                       <span>
                         #{candidate.rank} • {candidate.filename}
                       </span>
+
                     </h2>
 
                     <p className="text-slate-400 mt-1">
-                      Click to {isOpen ? "hide" : "view"} details
+                      Click to{" "}
+                      {isOpen ? "hide" : "view"} details
                     </p>
 
                   </div>
@@ -124,20 +180,17 @@ function RecruiterResults({ results, onBack, onHome }) {
                 <div className="flex gap-8 mt-5 text-sm text-slate-300">
 
                   <p>
-                    Matched Skills:
-                    {" "}
+                    Matched Skills:{" "}
                     {analysis.matched_skills.length}
                   </p>
 
                   <p>
-                    Missing Skills:
-                    {" "}
+                    Missing Skills:{" "}
                     {analysis.missing_skills.length}
                   </p>
 
                   <p>
-                    Extra Skills:
-                    {" "}
+                    Extra Skills:{" "}
                     {analysis.extra_skills.length}
                   </p>
 
@@ -170,21 +223,26 @@ function RecruiterResults({ results, onBack, onHome }) {
                         Project Scores
                       </h3>
 
-                      {analysis.project_scores.map((project, index) => (
+                      {analysis.project_scores.map(
+                        (project, index) => (
 
-                        <div
-                          key={index}
-                          className="flex justify-between border-b border-slate-800 py-2"
-                        >
-                          <span>{project.title}</span>
+                          <div
+                            key={index}
+                            className="flex justify-between border-b border-slate-800 py-2"
+                          >
 
-                          <span>
-                            {project.score}%
-                          </span>
+                            <span>
+                              {project.title}
+                            </span>
 
-                        </div>
+                            <span>
+                              {project.score}%
+                            </span>
 
-                      ))}
+                          </div>
+
+                        )
+                      )}
 
                     </div>
 
@@ -244,35 +302,52 @@ function RecruiterResults({ results, onBack, onHome }) {
 
 function SummaryCard({ title, value }) {
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 text-center">
-      <p className="text-slate-400">{title}</p>
-      <p className="text-3xl font-bold mt-2">{value}</p>
+    <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+
+      <p className="text-slate-400">
+        {title}
+      </p>
+
+      <p className="text-2xl font-bold mt-2">
+        {value}
+      </p>
+
     </div>
   );
 }
 
 function MiniScore({ title, score }) {
   return (
-    <div className="bg-slate-800 rounded-lg p-4 text-center">
-      <p className="text-slate-400 text-sm">{title}</p>
-      <p className="text-2xl font-bold mt-2">{score}%</p>
+    <div className="bg-slate-800 rounded-lg p-4">
+
+      <p className="text-slate-400">
+        {title}
+      </p>
+
+      <p className="text-2xl font-bold mt-1">
+        {score}%
+      </p>
+
     </div>
   );
 }
 
 function SkillSection({ title, skills }) {
   return (
-    <div className="mt-5">
+    <div className="mb-6">
 
       <h3 className="font-semibold mb-3">
         {title}
       </h3>
 
       {skills.length === 0 ? (
+
         <p className="text-slate-500">
           None
         </p>
+
       ) : (
+
         <div className="flex flex-wrap gap-2">
 
           {skills.map((skill) => (
@@ -287,6 +362,7 @@ function SkillSection({ title, skills }) {
           ))}
 
         </div>
+
       )}
 
     </div>

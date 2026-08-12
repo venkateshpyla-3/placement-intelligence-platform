@@ -12,6 +12,10 @@ from .ai_models import load_embedding_model
 
 from .ai_services import *
 
+from fastapi.responses import StreamingResponse
+from openpyxl import Workbook
+from io import BytesIO
+
 from fastapi.middleware.cors import CORSMiddleware
 
 import time
@@ -166,6 +170,262 @@ def batch_match(job_text: Optional[str] = Form(None), job_file: Optional[UploadF
         "errors": errors
     }
 
+#Export Excel
+
+@app.post("/batch-match/export/")
+def export_batch_results(results: dict):
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Screening Results"
+
+    # ---------------- Summary ----------------
+
+    sheet["A1"] = "RoleSight — Candidate Screening Results"
+
+    sheet["A3"] = "Total Uploaded"
+    sheet["B3"] = results.get("total_uploaded", 0)
+
+    sheet["A4"] = "Processed"
+    sheet["B4"] = results.get("processed_resumes", 0)
+
+    sheet["A5"] = "Failed"
+    sheet["B5"] = results.get("failed_resumes", 0)
+
+    sheet["A6"] = "Processing Time"
+    sheet["B6"] = f'{results.get("processing_time_seconds", 0)} seconds'
+
+    # ---------------- Table Headers ----------------
+
+    header_row = 8
+
+    headers = [
+        "Rank",
+        "Resume",
+        "Overall Score",
+        "Skill Score",
+        "Project Score",
+        "Experience Score",
+        "Top Project",
+        "Top Project Score",
+        "Matched Skills",
+        "Missing Skills",
+        "Extra Skills",
+        "Status"
+    ]
+
+    for column, header in enumerate(headers, start=1):
+        sheet.cell(
+            row=header_row,
+            column=column,
+            value=header
+        )
+
+    # ---------------- Candidate Results ----------------
+
+    row = header_row + 1
+
+    for candidate in results.get("results", []):
+
+        analysis = candidate.get("analysis", {})
+
+        project_scores = analysis.get(
+            "project_scores",
+            []
+        )
+
+        top_project_title = ""
+        top_project_score = ""
+
+        if project_scores:
+
+            top_project = max(
+                project_scores,
+                key=lambda project: project.get("score", 0)
+            )
+
+            top_project_title = top_project.get(
+                "title",
+                ""
+            )
+
+            top_project_score = top_project.get(
+                "score",
+                ""
+            )
+
+        sheet.cell(
+            row=row,
+            column=1,
+            value=candidate.get("rank")
+        )
+
+        sheet.cell(
+            row=row,
+            column=2,
+            value=candidate.get("filename")
+        )
+
+        sheet.cell(
+            row=row,
+            column=3,
+            value=analysis.get(
+                "overall_match_score"
+            )
+        )
+
+        sheet.cell(
+            row=row,
+            column=4,
+            value=analysis.get(
+                "skill_score"
+            )
+        )
+
+        sheet.cell(
+            row=row,
+            column=5,
+            value=analysis.get(
+                "project_relevance"
+            )
+        )
+
+        sheet.cell(
+            row=row,
+            column=6,
+            value=analysis.get(
+                "experience_relevance"
+            )
+        )
+
+        sheet.cell(
+            row=row,
+            column=7,
+            value=top_project_title
+        )
+
+        sheet.cell(
+            row=row,
+            column=8,
+            value=top_project_score
+        )
+
+        sheet.cell(
+            row=row,
+            column=9,
+            value=", ".join(
+                analysis.get(
+                    "matched_skills",
+                    []
+                )
+            )
+        )
+
+        sheet.cell(
+            row=row,
+            column=10,
+            value=", ".join(
+                analysis.get(
+                    "missing_skills",
+                    []
+                )
+            )
+        )
+
+        sheet.cell(
+            row=row,
+            column=11,
+            value=", ".join(
+                analysis.get(
+                    "extra_skills",
+                    []
+                )
+            )
+        )
+
+        sheet.cell(
+            row=row,
+            column=12,
+            value="Processed"
+        )
+
+        row += 1
+
+    # ---------------- Failed Files ----------------
+
+    for error in results.get("errors", []):
+
+        sheet.cell(
+            row=row,
+            column=2,
+            value=error.get("filename")
+        )
+
+        sheet.cell(
+            row=row,
+            column=11,
+            value=error.get("reason")
+        )
+
+        sheet.cell(
+            row=row,
+            column=12,
+            value="Failed"
+        )
+
+        row += 1
+
+    # ---------------- Formatting ----------------
+
+    for column in sheet.columns:
+
+        max_length = 0
+
+        column_letter = column[0].column_letter
+
+        for cell in column:
+
+            if cell.value is not None:
+
+                max_length = max(
+                    max_length,
+                    len(str(cell.value))
+                )
+
+        sheet.column_dimensions[
+            column_letter
+        ].width = min(
+            max_length + 2,
+            50
+        )
+
+    # Freeze header row
+    sheet.freeze_panes = "A9"
+
+    # Enable filtering
+    sheet.auto_filter.ref = (
+        f"A8:L{row - 1}"
+    )
+
+    # ---------------- Create Excel File ----------------
+
+    output = BytesIO()
+
+    workbook.save(output)
+
+    output.seek(0)
+
+    return StreamingResponse(
+        output,
+        media_type=(
+            "application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet"
+        ),
+        headers={
+            "Content-Disposition":
+                'attachment; filename="RoleSight_Screening_Results.xlsx"'
+        }
+    )
 
 #--AI Services
 

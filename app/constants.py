@@ -11,7 +11,7 @@ SKILL_LOOKUP = {
     # =========================
     # Databases
     # =========================
-    "sql": "SQL", "mysql": "MySQL", "postgres": "PostgreSQL", "postgre": "PostgreSQL", "postgresql": "PostgreSQL", "psql": "PostgreSQL", "sqlite": "SQLite", "mongodb": "MongoDB", "mongo": "MongoDB", "redis": "Redis", "oracle": "Oracle Database", "oracle db": "Oracle Database", "mssql": "Microsoft SQL Server", "sql server": "Microsoft SQL Server", "ms sql": "Microsoft SQL Server",
+    "sql": "SQL", "mysql": "SQL", "postgres": "PostgreSQL", "postgre": "PostgreSQL", "postgresql": "PostgreSQL", "psql": "PostgreSQL", "sqlite": "SQLite", "mongodb": "MongoDB", "mongo": "MongoDB", "redis": "Redis", "oracle": "Oracle Database", "oracle db": "Oracle Database", "mssql": "Microsoft SQL Server", "sql server": "Microsoft SQL Server", "ms sql": "Microsoft SQL Server",
 
     "mariadb": "MariaDB", "cassandra": "Apache Cassandra", "apache cassandra": "Apache Cassandra", "dynamodb": "Amazon DynamoDB", "firebase": "Firebase", "firestore": "Cloud Firestore", "neo4j": "Neo4j", "elasticsearch": "Elasticsearch", "elastic": "Elasticsearch", "opensearch": "OpenSearch", "snowflake": "Snowflake", "bigquery": "Google BigQuery", "google bigquery": "Google BigQuery", "redshift": "Amazon Redshift", "cockroachdb": "CockroachDB",
 

@@ -8,6 +8,8 @@ from docx import Document
 import os
 import re
 
+from sentence_transformers import util
+from .ai_models import get_embedding_model
 
 from .resume_parser import (clean_text, prepare_resume_content, split_projects, Project)
 
@@ -76,9 +78,6 @@ def semantic_similarity(resume_text: str, job_text: str) -> float:
     Returns the raw cosine similarity scaled to 0-100.
     """
 
-    from .ai_models import get_embedding_model
-    from sentence_transformers import util
-
     model = get_embedding_model()
 
     resume_embedding = model.encode(resume_text,convert_to_tensor=True)
@@ -109,9 +108,6 @@ def semantic_evidence_score(text: str, job_text: str) -> float:
     If fewer than 3 evidence units exist, all available
     evidence units are used.
     """
-
-    from .ai_models import get_embedding_model
-    from sentence_transformers import util
 
     if not text or not text.strip():
         return 0.0

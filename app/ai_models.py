@@ -6,20 +6,17 @@ _embedding_model = None
 def load_embedding_model():
     """
     Load the Sentence Transformer model only when needed.
-    The model is loaded once and reused.
+    The model is loaded once and reused for subsequent requests.
     """
 
     global _embedding_model
 
     if _embedding_model is None:
-        print("Loading Sentence Transformer model with ONNX...")
+        print("Loading Sentence Transformer model...")
 
-        _embedding_model = SentenceTransformer(
-            "sentence-transformers/all-MiniLM-L6-v2",
-            backend="onnx"
-        )
+        _embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
 
-        print("Sentence Transformer ONNX model loaded successfully.")
+        print("Sentence Transformer model loaded successfully.")
 
     return _embedding_model
 

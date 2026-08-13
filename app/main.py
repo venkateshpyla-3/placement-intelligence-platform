@@ -41,6 +41,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
     "http://localhost:5173",
+    "https://rolesight-six.vercel.app",
     "https://rolesight-ngrre20qd-role-sight.vercel.app",
 ],
     allow_credentials=True,

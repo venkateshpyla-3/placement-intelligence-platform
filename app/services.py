@@ -37,23 +37,21 @@ def extract_text_from_file(file):
             f"{file.filename}: Only PDF and DOCX resumes are supported."
         )
     
-    
 
-def skill_present(skill: str, text: str) -> bool:
-
+def find_skill_spans(skill: str, text: str):
+    """Returns list of (start, end) spans where skill matches in text.
+    text is assumed already lowercased."""
     if not skill or not text:
-        return False
+        return []
 
-    skill = skill.strip()
-    skill_lower = skill.lower()
+    skill_lower = skill.strip().lower()
 
-    # Special handling for short ambiguous skills
     if skill_lower in {"r", "c"}:
         pattern = r"(?<![a-zA-Z0-9\+#])" + re.escape(skill_lower) + r"(?![a-zA-Z0-9\+#])"
-        return re.search(pattern, text) is not None
+    else:
+        pattern = r"(?<![a-zA-Z0-9])" + re.escape(skill_lower) + r"(?![a-zA-Z0-9])"
 
-    pattern = r"(?<![a-zA-Z0-9])" + re.escape(skill_lower) + r"(?![a-zA-Z0-9])"
-    return re.search(pattern, text) is not None
+    return [(m.start(), m.end()) for m in re.finditer(pattern, text)]
 
 
 def extract_skills_from_text(text: str):
@@ -61,11 +59,29 @@ def extract_skills_from_text(text: str):
         return []
 
     text = text.lower()
+
+    # Step 1: collect every match, with its span, alias, and canonical skill
+    all_matches = []  # (start, end, canonical, alias)
+    for alias, canonical in SKILL_LOOKUP.items():
+        for start, end in find_skill_spans(alias, text):
+            all_matches.append((start, end, canonical, alias))
+
+    # Step 2: longest span first, so specific multi-word aliases claim their
+    # text before shorter/generic ones get a chance
+    all_matches.sort(key=lambda m: (-(m[1] - m[0]), m[0]))
+
+    # Step 3: greedily accept matches that don't overlap anything already claimed
+    claimed = []  # list of (start, end)
     found_skills = set()
 
-    for alias, canonical in SKILL_LOOKUP.items():
-        if skill_present(alias, text):
-            found_skills.add(canonical)
+    def overlaps(a_start, a_end, b_start, b_end):
+        return not (a_end <= b_start or a_start >= b_end)
+
+    for start, end, canonical, alias in all_matches:
+        if any(overlaps(start, end, cs, ce) for cs, ce in claimed):
+            continue
+        claimed.append((start, end))
+        found_skills.add(canonical)
 
     return sorted(found_skills)
 
